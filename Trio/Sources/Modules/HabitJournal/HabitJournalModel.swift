@@ -61,6 +61,28 @@ import Swinject
         (archive.answers[day.key] ?? [:]).filter { archive.active.contains($0.key) }
     }
 
+    /// What a page shows when it opens: answers an alarm interrupted, or the saved ones.
+    func opening(_ day: HabitDay) -> [String: HabitAnswer] {
+        (drafts[day.key] ?? typed(day)).filter { archive.active.contains($0.key) }
+    }
+
+    /// Brings answers saved elsewhere into an open page. Only what he changed on that page is kept over them.
+    func merged(
+        _ answers: [String: HabitAnswer],
+        from old: [String: HabitAnswer],
+        to new: [String: HabitAnswer]
+    ) -> [String: HabitAnswer] {
+        var result: [String: HabitAnswer] = [:]
+        for id in archive.active { result[id] = answers[id] == old[id] ? new[id] : answers[id] }
+        return result
+    }
+
+    func morningTitle(_ day: HabitDay, now: Date = Date()) -> String {
+        let name = day.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        let yesterday = HabitDay.calendarDate(now, calendar: calendar()).adding(-1)
+        return day == yesterday ? "Yesterday, \(name)" : name
+    }
+
     /// Whether he answered anything that day. WHOOP's own rows don't count.
     func answered(_ day: HabitDay) -> Bool {
         let automatic = HabitLibrary.automatic.map(\.id)

@@ -8,6 +8,8 @@ struct HabitJournalView: View {
 
     @State private var day: HabitDay
     @State private var answers: [String: HabitAnswer]
+    /// The saved answers this page last took in.
+    @State private var base: [String: HabitAnswer]
     @State private var picking = false
     /// Where he was going when he had unsaved answers.
     @State private var leaving: Leaving?
@@ -23,7 +25,8 @@ struct HabitJournalView: View {
         self.refresh = refresh
         let today = model.today()
         _day = State(initialValue: today)
-        _answers = State(initialValue: model.drafts[today.key] ?? model.typed(today))
+        _answers = State(initialValue: model.opening(today))
+        _base = State(initialValue: model.typed(today))
     }
 
     private var changed: Bool { answers != model.typed(day) }
@@ -99,6 +102,10 @@ struct HabitJournalView: View {
             }
             Button("Keep answering", role: .cancel) {}
         }
+        .onChange(of: model.typed(day), initial: true) { _, now in
+            answers = model.merged(answers, from: base, to: now)
+            base = now
+        }
         .onChange(of: answers) { model.drafts[day.key] = changed ? answers : nil }
     }
 
@@ -130,7 +137,8 @@ struct HabitJournalView: View {
 
     private func show(_ next: HabitDay) {
         day = next
-        answers = model.typed(next)
+        answers = model.opening(next)
+        base = model.typed(next)
     }
 }
 

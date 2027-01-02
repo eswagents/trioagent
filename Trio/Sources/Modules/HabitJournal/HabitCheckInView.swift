@@ -146,7 +146,7 @@ struct HabitCheckInView: View {
     init(model: HabitJournalModel, day: HabitDay) {
         self.model = model
         self.day = day
-        _answers = State(initialValue: model.drafts[day.key] ?? model.typed(day))
+        _answers = State(initialValue: model.opening(day))
     }
 
     private var changed: Bool { answers != model.typed(day) }
@@ -160,7 +160,7 @@ struct HabitCheckInView: View {
                 Form { HabitAnswerRows(model: model, day: day, answers: $answers) }
                     .scrollContentBackground(.hidden)
                     .background(appState.trioBackgroundColor(for: colorScheme))
-                    .navigationTitle("Yesterday")
+                    .navigationTitle(model.morningTitle(day))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {

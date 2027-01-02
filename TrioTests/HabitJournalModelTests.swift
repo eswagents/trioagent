@@ -221,6 +221,44 @@ import Testing
         #expect(model.answered(day))
     }
 
+    /// A Journal page left open must take in what the morning page saved, and keep only his own edits.
+    @Test func openPageTakesInNewerAnswers() {
+        let model = model()
+        let yes = HabitAnswer(yes: true), no = HabitAnswer(yes: false)
+        #expect(model.setActive(["water", "creatine"]))
+        // Saved elsewhere while this page sat open and untouched.
+        #expect(model.merged([:], from: [:], to: ["water": yes]) == ["water": yes])
+        // His unsaved creatine edit stays, and water still comes in.
+        #expect(model.merged(["creatine": no], from: [:], to: ["water": yes]) == ["creatine": no, "water": yes])
+        // An answer he changed here wins over the saved one.
+        #expect(model.merged(["water": no], from: ["water": yes], to: ["water": yes]) == ["water": no])
+        #expect(model.merged([:], from: ["water": yes], to: ["water": yes]) == [:])
+        // A habit taken off the list leaves the page, edited or not.
+        #expect(model.setActive(["water"]))
+        #expect(model.merged(["creatine": no], from: [:], to: [:]) == [:])
+    }
+
+    @Test func draftsComeBack() {
+        let model = model()
+        let day = HabitDay(key: "2027-01-01")
+        #expect(model.opening(day).isEmpty)
+        #expect(model.setActive(["water"]))
+        // Creatine was taken off the list after the alarm.
+        model.drafts[day.key] = ["water": HabitAnswer(yes: true), "creatine": HabitAnswer(yes: true)]
+        #expect(model.opening(day) == ["water": HabitAnswer(yes: true)])
+    }
+
+    /// Left open overnight, the page must not call an older day yesterday.
+    @Test func morningTitleNamesTheDay() {
+        let model = model()
+        let day = HabitDay(key: "2027-01-01")
+        #expect(model.morningTitle(day, now: date("2027-01-02 05:30")).hasPrefix("Yesterday, "))
+        #expect(model.morningTitle(day, now: date("2027-01-02 09:00")).hasPrefix("Yesterday, "))
+        let later = model.morningTitle(day, now: date("2027-01-03 09:00"))
+        #expect(!later.contains("Yesterday"))
+        #expect(later.contains("1"))
+    }
+
     @Test func impactWords() {
         func impact(_ level: HabitImpact.Level, _ points: Double?) -> HabitImpact {
             HabitImpact(id: "h", level: level, points: points, yes: nil, no: nil, yesDays: 0, noDays: 0)
