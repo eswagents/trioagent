@@ -1,5 +1,6 @@
 import CoreData
 import SwiftUI
+import Swinject
 
 /// Loads and saves the journal, and fills in what WHOOP and the glucose readings already know.
 /// It reads only. Nothing here reaches insulin, targets or the WHOOP learner.
@@ -54,6 +55,17 @@ import SwiftUI
     }
 
     var activeHabits: [Habit] { archive.active.compactMap(habit) }
+
+    /// The saved answers to the habits being asked about now.
+    func typed(_ day: HabitDay) -> [String: HabitAnswer] {
+        (archive.answers[day.key] ?? [:]).filter { archive.active.contains($0.key) }
+    }
+
+    /// Whether he answered anything that day. WHOOP's own rows don't count.
+    func answered(_ day: HabitDay) -> Bool {
+        let automatic = HabitLibrary.automatic.map(\.id)
+        return (archive.answers[day.key] ?? [:]).keys.contains { !automatic.contains($0) }
+    }
 
     // MARK: Filling in
 
@@ -110,6 +122,16 @@ import SwiftUI
             next.keep(summary, for: day)
         }
         if next != archive { commit(next) }
+    }
+
+    /// The same, with everything the app knows right now.
+    func refresh(from resolver: Resolver) async {
+        await refresh(
+            sleep: resolver.resolve(WhoopService.self)?.recovery,
+            workouts: ReviewFeed.shared.sessions,
+            workoutsReadAt: ReviewFeed.shared.liveReadAt,
+            simulated: resolver.resolve(SettingsManager.self)?.settings.cgm == .simulator
+        )
     }
 
     // MARK: Saving
@@ -204,6 +226,11 @@ import SwiftUI
 
 /// Glucose readings for the journal, read away from the main thread and never changed.
 enum HabitGlucose {
+    static func latest() async -> (value: Double, date: Date)? {
+        let recent = try? await since(Date() - HabitMorning.oldestReading)
+        return recent?.max { $0.0 < $1.0 }.map { ($0.1, $0.0) }
+    }
+
     static func since(_ date: Date) async throws -> [(Date, Double)] {
         let context = CoreDataStack.shared.newTaskContext()
         return try await context.perform {

@@ -286,6 +286,18 @@ extension Settings {
                     .listRowBackground(Color.chart)
 
                     Section(
+                        header: Text("Journal"),
+                        content: {
+                            NavigationLink("Habits and impacts") {
+                                HabitJournalView(model: .shared) { [resolver] in
+                                    await HabitJournalModel.shared.refresh(from: resolver)
+                                }
+                            }
+                        }
+                    )
+                    .listRowBackground(Color.chart)
+
+                    Section(
                         content: {
                             NavigationLink(destination: ReportProblemView(state: state)) {
                                 Text("Report a Problem")

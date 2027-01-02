@@ -23,6 +23,7 @@ extension Main {
                     wrapper.view
                 }
                 .trioAlerts(modalScheduler)
+                .modifier(HabitMorningSheet(resolver: resolver, alerts: modalScheduler))
                 .onAppear(perform: configureView)
                 .scrollContentBackground(.hidden).background(appState.trioBackgroundColor(for: colorScheme))
         }

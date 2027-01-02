@@ -208,6 +208,31 @@ import Testing
         #expect(model.archive.custom.count == 1)
     }
 
+    @Test func typedAnswersLeaveOutTheRest() async {
+        let model = model()
+        await refresh(model, "2027-01-02 08:00", sleep: sleep(6, ended: "2027-01-02 07:00"))
+        let day = HabitDay(key: "2027-01-02")
+        #expect(!model.answered(day)) // only WHOOP's row
+        #expect(model.setActive(["creatine", "water"]))
+        #expect(model.save(["creatine": HabitAnswer(yes: false)], for: day, now: date("2027-01-02 12:00")))
+        #expect(model.answered(day))
+        #expect(model.setActive(["water"]))
+        #expect(model.typed(day).isEmpty)
+        #expect(model.answered(day))
+    }
+
+    @Test func impactWords() {
+        func impact(_ level: HabitImpact.Level, _ points: Double?) -> HabitImpact {
+            HabitImpact(id: "h", level: level, points: points, yes: nil, no: nil, yesDays: 0, noDays: 0)
+        }
+        #expect(impact(.locked(yesNeeded: 1, noNeeded: 0), nil).label == "Needs 1 more yes day")
+        #expect(impact(.locked(yesNeeded: 5, noNeeded: 2), nil).label == "Needs 5 more yes days and 2 more no days")
+        #expect(impact(.early, -12.4).pointsText == "-12 points")
+        #expect(impact(.early, 1.2).pointsText == "+1 point")
+        #expect(impact(.early, -0.2).pointsText == "0 points")
+        #expect(impact(.early, nil).pointsText == nil)
+    }
+
     // MARK: Opening
 
     @Test func opensOncePerMorning() {
