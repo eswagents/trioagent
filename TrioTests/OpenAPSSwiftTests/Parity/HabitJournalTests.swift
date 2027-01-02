@@ -330,4 +330,63 @@ import Testing
         archive.active = []
         #expect(impact(archive)?.level == .early)
     }
+
+    // MARK: Morning opening
+
+    struct Morning {
+        var now = "2027-01-02 07:00"
+        var archive = HabitArchive()
+        var lastShown: String? = "2026-12-31"
+        var enabled = true
+        var glucose: Double? = 110
+        var minutesOld = 4.0
+        var somethingOpen = false
+        var alertShowing = false
+    }
+
+    func opens(_ change: (inout Morning) -> Void = { _ in }) -> String? {
+        var morning = Morning()
+        change(&morning)
+        let now = date(morning.now)
+        return HabitMorning.day(
+            now: now,
+            calendar: calendar,
+            archive: morning.archive,
+            lastShown: morning.lastShown,
+            enabled: morning.enabled,
+            glucose: morning.glucose.map { ($0, now - morning.minutesOld * 60) },
+            somethingOpen: morning.somethingOpen,
+            alertShowing: morning.alertShowing
+        )?.key
+    }
+
+    @Test func opensForYesterday() {
+        #expect(opens() == "2027-01-01")
+        #expect(opens { $0.lastShown = nil } == "2027-01-01")
+        #expect(opens { $0.now = "2027-01-02 15:30" } == "2027-01-01")
+    }
+
+    @Test func opensAtEdges() {
+        #expect(opens { $0.now = "2027-01-02 05:00" } == "2027-01-01")
+        #expect(opens { $0.glucose = 80 } == "2027-01-01")
+        #expect(opens { $0.minutesOld = 15 } == "2027-01-01")
+    }
+
+    @Test func staysClosed() {
+        #expect(opens { $0.now = "2027-01-02 04:59" } == nil)
+        #expect(opens { $0.now = "2027-01-02 01:00" } == nil)
+        #expect(opens { $0.enabled = false } == nil)
+        #expect(opens { $0.lastShown = "2027-01-01" } == nil)
+        #expect(opens { $0.archive.answers["2027-01-01"] = ["h": HabitAnswer(yes: false)] } == nil)
+        #expect(opens { $0.glucose = 79 } == nil)
+        #expect(opens { $0.glucose = nil } == nil)
+        #expect(opens { $0.minutesOld = 16 } == nil)
+        #expect(opens { $0.somethingOpen = true } == nil)
+        #expect(opens { $0.alertShowing = true } == nil)
+    }
+
+    /// WHOOP filling in his sleep is not him answering.
+    @Test func automaticAnswersDoNotCount() {
+        #expect(opens { $0.archive.answers["2027-01-01"] = [HabitLibrary.sleptShort: HabitAnswer(yes: true)] } == "2027-01-01")
+    }
 }

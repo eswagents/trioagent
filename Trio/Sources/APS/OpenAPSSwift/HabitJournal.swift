@@ -282,6 +282,38 @@ struct HabitImpact: Identifiable, Equatable {
     }
 }
 
+// MARK: - Opening by itself
+
+/// When the journal may open by itself: once each morning, and never in the way of his glucose.
+enum HabitMorning {
+    static let firstHour = 5
+    static let lowestGlucose = 80.0
+    static let oldestReading: TimeInterval = 15 * 60
+
+    /// Yesterday, or nil to stay closed. `lastShown` is the key of the day it last opened for.
+    static func day(
+        now: Date,
+        calendar: Calendar,
+        archive: HabitArchive,
+        lastShown: String?,
+        enabled: Bool,
+        glucose: (value: Double, date: Date)?,
+        somethingOpen: Bool,
+        alertShowing: Bool
+    ) -> HabitDay? {
+        guard enabled, !somethingOpen, !alertShowing else { return nil }
+        guard let glucose, glucose.value >= lowestGlucose,
+              now.timeIntervalSince(glucose.date) <= oldestReading else { return nil }
+        let today = HabitDay.calendarDate(now, calendar: calendar)
+        guard now >= today.start(in: calendar.timeZone, hour: firstHour) else { return nil }
+        let yesterday = today.adding(-1)
+        let automatic = HabitLibrary.automatic.map(\.id)
+        guard lastShown != yesterday.key,
+              !(archive.answers[yesterday.key] ?? [:]).keys.contains(where: { !automatic.contains($0) }) else { return nil }
+        return yesterday
+    }
+}
+
 // MARK: - Storage
 
 /// The journal's one file. Locked with the phone and, unlike the WHOOP history, kept in backups:
