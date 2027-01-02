@@ -13,7 +13,8 @@ import Testing
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
         let end = formatter.string(from: Date() - 1800)
         let start = formatter.string(from: Date() - 3600)
-        let csv = "Cycle timezone,Workout start time,Workout end time,Activity name,Activity Strain\nUTC+00:00,\(start),\(end),Walking,5.0"
+        let csv =
+            "Cycle timezone,Workout start time,Workout end time,Activity name,Activity Strain\nUTC+00:00,\(start),\(end),Walking,5.0"
         try Data(csv.utf8).write(to: file)
         let before = UserDefaults.standard.data(forKey: WhoopSessionLedger.defaultsKey)
         let success = await feed.preview(file)

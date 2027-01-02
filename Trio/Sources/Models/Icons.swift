@@ -33,7 +33,11 @@ enum Icon_: String, CaseIterable, Identifiable {
         case .catWithPod,
              .catWithPodWhite: .catWithPod
         case .wilford: .diabeetus
-        case .westGlass, .westCarbonSilver, .westMidnightIceBlue, .westForestMint, .westCreamGold: .markE
+        case .westCarbonSilver,
+             .westCreamGold,
+             .westForestMint,
+             .westGlass,
+             .westMidnightIceBlue: .markE
         }
     }
 
@@ -45,7 +49,8 @@ enum Icon_: String, CaseIterable, Identifiable {
         case .trioBlack: .dark
         case .catWithPod,
              .trioColorBG: .color
-        case .liqglass, .westGlass: .liquidGlass
+        case .liqglass,
+             .westGlass: .liquidGlass
         case .westCarbonSilver: .carbonSilver
         case .westMidnightIceBlue: .midnightIceBlue
         case .westForestMint: .forestMint

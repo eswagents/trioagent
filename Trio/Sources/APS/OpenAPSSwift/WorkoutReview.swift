@@ -95,9 +95,9 @@ enum WorkoutReview {
         let hrv = variability.isEmpty ? "" : " · HRV \(Int(median(variability))) ms"
         let label: String
         if high >= 0.75 { label = "Cardio" }
-        else if swings >= 3 && high >= 0.4 { label = "Mixed" }
-        else if swings >= 3 && peak >= 125 { label = "Lifting" }
-        else if avg >= 90 && avg < 115 && peak < 125 && swings == 0 { label = "Walk" }
+        else if swings >= 3, high >= 0.4 { label = "Mixed" }
+        else if swings >= 3, peak >= 125 { label = "Lifting" }
+        else if avg >= 90, avg < 115, peak < 125, swings == 0 { label = "Walk" }
         else { label = "Unknown" }
         let quality = rates.count >= 8 && label != "Unknown" ? "Moderate" : "Low"
         return Guess(

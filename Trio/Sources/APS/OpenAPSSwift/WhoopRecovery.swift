@@ -324,10 +324,10 @@ enum WhoopMacAnswer: Equatable {
         switch self {
         case .notSetUp: return true
         case .failed,
-             .unreachable,
              .rateLimited,
              .relayAuthRequired,
-             .relayUnavailable: return false
+             .relayUnavailable,
+             .unreachable: return false
         case let .night(mac):
             return calendar.isDate(mac.night, inSameDayAs: now) && ["SCORED", "UNSCORABLE"].contains(mac.scoreState)
         }

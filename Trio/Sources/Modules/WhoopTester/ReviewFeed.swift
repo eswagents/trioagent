@@ -15,11 +15,11 @@ import SwiftUI
     private var timer: Timer?
     private let health = HKHealthStore()
     private let relayClient: WhoopRelayClient
-    private let relayEnabled: @Sendable () -> Bool
+    private let relayEnabled: @Sendable() -> Bool
 
     init(
         relayClient: WhoopRelayClient = .shared,
-        relayEnabled: @escaping @Sendable () -> Bool = { WhoopRelayAccess.enabled }
+        relayEnabled: @escaping @Sendable() -> Bool = { WhoopRelayAccess.enabled }
     ) {
         self.relayClient = relayClient
         self.relayEnabled = relayEnabled
@@ -74,15 +74,15 @@ import SwiftUI
                     guard w.sourceRevision.source.bundleIdentifier.lowercased().contains("whoop") else { return nil }
                     let name: String
                     switch w.workoutActivityType {
-                    case .traditionalStrengthTraining,
-                         .functionalStrengthTraining: name = "Lifting"
-                    case .walking,
-                         .hiking: name = "Walk"
-                    case .running,
-                         .cycling,
-                         .swimming,
+                    case .functionalStrengthTraining,
+                         .traditionalStrengthTraining: name = "Lifting"
+                    case .hiking,
+                         .walking: name = "Walk"
+                    case .cycling,
+                         .highIntensityIntervalTraining,
                          .rowing,
-                         .highIntensityIntervalTraining: name = "Cardio"
+                         .running,
+                         .swimming: name = "Cardio"
                     case .mixedCardio: name = "Mixed"
                     default: name = "Other"
                     }

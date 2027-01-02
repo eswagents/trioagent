@@ -105,7 +105,10 @@ struct WorkoutReviewView: View {
                                 Menu("Correct match") {
                                     Button("Use automatic match") { correct(row.id, nil) }
                                     Button("No match") { correct(row.id, "-") }
-                                    ForEach(feed.sessions.filter { abs($0.start.timeIntervalSince(row.local.start)) < 86400 }) { item in
+                                    ForEach(
+                                        feed.sessions
+                                            .filter { abs($0.start.timeIntervalSince(row.local.start)) < 86400 }
+                                    ) { item in
                                         Button("\(item.name) · \(item.start.formatted())") { correct(row.id, item.id) }
                                     }
                                 }
@@ -123,7 +126,10 @@ struct WorkoutReviewView: View {
         .navigationTitle("Workout review")
         .fileImporter(isPresented: $selecting, allowedContentTypes: [.commaSeparatedText]) { result in
             guard case let .success(url) = result else { return }
-            Task { csvError = !(await feed.preview(url)) }
+            Task {
+                let ok = await feed.preview(url)
+                csvError = !ok
+            }
         }
         .task {
             let url = service.log.url
@@ -166,7 +172,8 @@ struct WorkoutReviewView: View {
                 LabeledContent("Matches after review", value: "\(reviewed.compactMap(\.reference).count)")
             }
             if !matched.isEmpty {
-                let starts = matched.compactMap { row in row.reference.map { abs(row.local.start.timeIntervalSince($0.start)) / 60 } }
+                let starts = matched
+                    .compactMap { row in row.reference.map { abs(row.local.start.timeIntervalSince($0.start)) / 60 } }
                 let ends = matched.compactMap { row in row.reference.map { abs(row.local.end.timeIntervalSince($0.end)) / 60 } }
                 Text(String(
                     format: "Median absolute error · start %.1f min · end %.1f min",

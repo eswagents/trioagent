@@ -280,8 +280,7 @@ import Testing
         #expect(WhoopMacAnswer.unreachable.note(now: now, calendar: calendar)?.contains("Tailscale") == true)
     }
 
-    @Test("Relay rate limit and auth/availability answers never claim Tailscale and remain retryable")
-    func relayAnswers() throws {
+    @Test("Relay rate limit and auth/availability answers never claim Tailscale and remain retryable") func relayAnswers() throws {
         let now = date(30, 8)
         let retryAt = date(30, 8).addingTimeInterval(180)
         let limited = WhoopMacAnswer.rateLimited(retryAt: retryAt, message: "WHOOP rate limit reached.")

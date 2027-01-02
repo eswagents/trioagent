@@ -70,8 +70,7 @@ private final class MockRelayURLProtocol: URLProtocol, @unchecked Sendable {
         )!
     }
 
-    @Test("Access validation accepts valid workers.dev hosts and keys and rejects unsafe inputs")
-    func validatesAddressAndKey() throws {
+    @Test("Access validation accepts valid workers.dev hosts and keys and rejects unsafe inputs") func validatesAddressAndKey() throws {
         let withSchemeAndSlash = try #require(WhoopRelayAccess("  https://\(validHost)/  ", " \(validKey) "))
         #expect(withSchemeAndSlash.host == validHost)
         #expect(withSchemeAndSlash.key == validKey)
@@ -106,8 +105,9 @@ private final class MockRelayURLProtocol: URLProtocol, @unchecked Sendable {
         }
     }
 
-    @Test("429 forwards Retry-After and JSON delay, enforces local cooldown even on bypassCache, and clears on expiry")
-    func rateLimitCooldownAndExpiry() async throws {
+    @Test(
+        "429 forwards Retry-After and JSON delay, enforces local cooldown even on bypassCache, and clears on expiry"
+    ) func rateLimitCooldownAndExpiry() async throws {
         MockRelayURLProtocol.reset()
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let now = LockIsolatedDate(start)
@@ -159,8 +159,9 @@ private final class MockRelayURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(MockRelayURLProtocol.requestCount == 2)
     }
 
-    @Test("503 with Retry-After enforces cooldown while 503 without Retry-After maps to unavailable")
-    func serviceUnavailableHandling() async throws {
+    @Test(
+        "503 with Retry-After enforces cooldown while 503 without Retry-After maps to unavailable"
+    ) func serviceUnavailableHandling() async throws {
         MockRelayURLProtocol.reset()
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let now = LockIsolatedDate(start)
@@ -197,8 +198,8 @@ private final class MockRelayURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(await client.cachedBlockUntil(for: .recovery) == nil)
     }
 
-    @Test("Non-SCORED recovery cache expires within 120s while SCORED recovery and workouts cache for 900s")
-    func cacheTTLRules() async throws {
+    @Test("Non-SCORED recovery cache expires within 120s while SCORED recovery and workouts cache for 900s") func cacheTTLRules(
+    ) async throws {
         MockRelayURLProtocol.reset()
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let now = LockIsolatedDate(start)
@@ -256,8 +257,9 @@ private final class MockRelayURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(MockRelayURLProtocol.requestCount == 5)
     }
 
-    @Test("401, 403, 404, 429, 503, and transport failures map accurately in WhoopRecoveryReader without Tailscale text or secret leaks")
-    func readerAndServiceMacNoteMapping() async throws {
+    @Test(
+        "401, 403, 404, 429, 503, and transport failures map accurately in WhoopRecoveryReader without Tailscale text or secret leaks"
+    ) func readerAndServiceMacNoteMapping() async throws {
         MockRelayURLProtocol.reset()
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let now = LockIsolatedDate(start)

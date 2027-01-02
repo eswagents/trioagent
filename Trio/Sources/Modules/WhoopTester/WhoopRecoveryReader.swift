@@ -14,11 +14,11 @@ import HealthKit
 class WhoopRecoveryReader {
     private let store = HKHealthStore()
     private let relayClient: WhoopRelayClient
-    private let relayEnabled: @Sendable () -> Bool
+    private let relayEnabled: @Sendable() -> Bool
 
     init(
         relayClient: WhoopRelayClient = .shared,
-        relayEnabled: @escaping @Sendable () -> Bool = { WhoopRelayAccess.enabled }
+        relayEnabled: @escaping @Sendable() -> Bool = { WhoopRelayAccess.enabled }
     ) {
         self.relayClient = relayClient
         self.relayEnabled = relayEnabled

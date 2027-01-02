@@ -398,15 +398,15 @@ final class WhoopService: NSObject, ObservableObject {
         if recovery?.source == .whoop, recovery?.isFresh(now: now) == true {
             // The score stays, but a failed or rate-limited refresh must not look like it just succeeded.
             switch macAnswer {
-            case .unreachable,
-                 .failed,
+            case .failed,
                  .rateLimited,
                  .relayAuthRequired,
-                 .relayUnavailable:
+                 .relayUnavailable,
+                 .unreachable:
                 break
-            case .notSetUp,
-                 .night,
-                 .none:
+            case .night,
+                 .none,
+                 .notSetUp:
                 return nil
             }
         }
