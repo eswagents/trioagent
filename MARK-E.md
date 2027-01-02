@@ -142,6 +142,23 @@ A separate **Workout review** screen (under **Settings → WHOOP → Workouts**)
 current day strain from the private relay (or optional Mac / Apple Health / imported CSV) to compare
 against local Bluetooth detections without touching insulin or the learner.
 
+## Habit journal
+
+Settings > Journal asks yes-or-no questions about a day and compares time in range on yes days with
+no days. It opens by itself once each morning, about yesterday, unless the last reading is under 80 or
+more than 15 minutes old, an alarm is showing, or another screen is open.
+
+- A day runs 6 AM to 6 AM and counts once it is over and has 70% of its readings.
+- An impact needs 5 yes and 5 no days, says "Early" until 15 of each, and is called Significant only
+  when the gap is 2.6 times its standard error and at least 3 points.
+- "Slept under 7 hours" and "Worked out" fill in from WHOOP. A CSV or Apple Health list never counts as
+  proof that there was no workout.
+- Answers are kept in one file, `mark-e-journal.json`, locked with the phone and included in backups.
+  They are not uploaded, logged or exported. Days on the Glucose Simulator are left out.
+
+**It changes no insulin.** Nothing that doses reads the journal. The rules are in `HabitJournal.swift`
+and the habit list is in `HabitLibrary.swift`.
+
 ## Meal photo estimates
 
 For food with no barcode, **Estimate Meal from Photo** on the meal screen opens the camera, takes an

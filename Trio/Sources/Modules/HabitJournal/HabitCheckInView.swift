@@ -66,12 +66,17 @@ private struct HabitAnswerRow: View {
         return Button {
             answer = chosen ? nil : HabitAnswer(yes: yes)
         } label: {
-            Label(title, systemImage: chosen ? "checkmark.circle.fill" : "circle")
-                .font(.subheadline.weight(chosen ? .semibold : .regular))
-                .fixedSize()
-                .padding(.horizontal, 10)
-                .frame(minHeight: 44)
-                .background(chosen ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12), in: Capsule())
+            // A Label in a Form row hides its words here, so the two parts are laid out by hand.
+            HStack(spacing: 6) {
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
+                Text(title).fontWeight(chosen ? .semibold : .regular)
+            }
+            .font(.subheadline)
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(chosen ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(habit.name), \(title)")
@@ -169,7 +174,7 @@ struct HabitCheckInView: View {
             }
         }
         .interactiveDismissDisabled(changed)
-        .confirmationDialog("Discard your answers?", isPresented: $asking, titleVisibility: .visible) {
+        .alert("Discard your answers?", isPresented: $asking) {
             Button("Discard", role: .destructive) {
                 model.drafts[day.key] = nil
                 answers = model.typed(day)

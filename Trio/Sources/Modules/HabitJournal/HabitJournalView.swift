@@ -9,7 +9,6 @@ struct HabitJournalView: View {
     @State private var day: HabitDay
     @State private var answers: [String: HabitAnswer]
     @State private var picking = false
-    @State private var saved = false
     /// Where he was going when he had unsaved answers.
     @State private var leaving: Leaving?
     @AppStorage("review.auto") private var workoutSync = false
@@ -42,20 +41,17 @@ struct HabitJournalView: View {
 
     private var page: some View {
         Form {
+            Section {
+                NavigationLink("Impacts") { HabitImpactsView(model: model) }
+                NavigationLink("Calendar") { HabitCalendarView(model: model) { go(to: $0) } }
+            }
+            .listRowBackground(Color.chart)
+
             Section { dayBar }.listRowBackground(Color.chart)
 
             HabitAnswerRows(model: model, day: day, answers: $answers)
 
             Section {
-                Button(saved && !changed ? "Saved" : "Save") { saved = model.save(answers, for: day) }
-                    .disabled(!changed)
-                    .frame(maxWidth: .infinity)
-            }
-            .listRowBackground(Color.chart)
-
-            Section {
-                NavigationLink("Impacts") { HabitImpactsView(model: model) }
-                NavigationLink("Calendar") { HabitCalendarView(model: model) { go(to: $0) } }
                 Toggle("Open each morning", isOn: $model.openEachMorning)
             } footer: {
                 if !workoutSync {
@@ -75,9 +71,11 @@ struct HabitJournalView: View {
         .toolbar {
             if changed {
                 ToolbarItem(placement: .cancellationAction) { Button("Back") { leaving = .back } }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Edit habits", systemImage: "pencil") { picking = true }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { _ = model.save(answers, for: day) } }
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit habits", systemImage: "pencil") { picking = true }
+                }
             }
         }
         .sheet(isPresented: $picking) {
@@ -86,10 +84,9 @@ struct HabitJournalView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { picking = false } } }
             }
         }
-        .confirmationDialog(
+        .alert(
             "Discard your answers?",
             isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
-            titleVisibility: .visible,
             presenting: leaving
         ) { place in
             Button("Discard", role: .destructive) {
@@ -102,10 +99,7 @@ struct HabitJournalView: View {
             }
             Button("Keep answering", role: .cancel) {}
         }
-        .onChange(of: answers) {
-            model.drafts[day.key] = changed ? answers : nil
-            if changed { saved = false }
-        }
+        .onChange(of: answers) { model.drafts[day.key] = changed ? answers : nil }
     }
 
     private var dayBar: some View {
@@ -137,7 +131,6 @@ struct HabitJournalView: View {
     private func show(_ next: HabitDay) {
         day = next
         answers = model.typed(next)
-        saved = false
     }
 }
 
