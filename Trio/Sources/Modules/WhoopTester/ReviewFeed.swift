@@ -8,6 +8,8 @@ import SwiftUI
     @Published var sessions: [Session] = []
     @Published var status = "No source checked"
     @Published var checked: Date?
+    /// When WHOOP itself last gave the whole list. Nil for a CSV or Apple Health, which can be missing workouts.
+    @Published private(set) var liveReadAt: Date?
     @Published var cycleStrain: Double?
     @Published var cycleStart: Date?
     @Published var busy = false
@@ -28,6 +30,7 @@ import SwiftUI
     func clearSnapshot() {
         sessions = []
         checked = nil
+        liveReadAt = nil
         cycleStrain = nil
         cycleStart = nil
         status = "No source checked"
@@ -198,6 +201,7 @@ import SwiftUI
             )
         }
         replace(items, since: since, source: source, date: result.fetched)
+        liveReadAt = result.fetched
     }
 
     private func replace(_ items: [Session], since: Date, source: String, date: Date = Date()) {
@@ -207,6 +211,7 @@ import SwiftUI
         sessions = items.filter { $0.start >= since && $0.end > $0.start && $0.end <= Date() && ids.insert($0.id).inserted }
             .sorted { $0.start > $1.start }
         checked = date
+        liveReadAt = nil
         status = source
     }
 }

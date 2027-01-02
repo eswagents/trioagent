@@ -7,7 +7,13 @@ enum HabitLibrary {
 
     /// Answered from WHOOP, never by hand.
     static let automatic = [
-        Habit(id: sleptShort, name: "Slept under 7 hours", question: "Slept under 7 hours?", category: "From WHOOP", detail: .none),
+        Habit(
+            id: sleptShort,
+            name: "Slept under 7 hours",
+            question: "Slept under 7 hours?",
+            category: "From WHOOP",
+            detail: .none
+        ),
         Habit(id: workedOut, name: "Worked out", question: "Worked out?", category: "From WHOOP", detail: .none)
     ]
 

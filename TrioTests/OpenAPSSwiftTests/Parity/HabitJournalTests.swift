@@ -130,8 +130,10 @@ import Testing
 
     // MARK: Habit list
 
-    @Test(arguments: [("coffee", "Caffeine"), ("beer", "Alcohol"), ("HYDR", "Water")])
-    func searchFindsRelatedWords(text: String, name: String) {
+    @Test(arguments: [("coffee", "Caffeine"), ("beer", "Alcohol"), ("HYDR", "Water")]) func searchFindsRelatedWords(
+        text: String,
+        name: String
+    ) {
         #expect(HabitLibrary.search(text).contains { $0.name == name })
     }
 
@@ -179,7 +181,10 @@ import Testing
         let once = readings("2027-01-01", slots: 250)
         let twice = once + readings("2027-01-01", slots: 250, offset: 200)
         #expect(summary("2027-01-01", twice) == summary("2027-01-01", once))
-        #expect(summary("2027-01-01", readings("2027-01-01", slots: 150) + readings("2027-01-01", slots: 150, offset: 200)) == nil)
+        #expect(
+            summary("2027-01-01", readings("2027-01-01", slots: 150) + readings("2027-01-01", slots: 150, offset: 200)) ==
+                nil
+        )
     }
 
     @Test func unfinishedDayIsSkipped() {
