@@ -124,6 +124,11 @@ struct WhoopRecovery: Codable, Equatable {
     /// What is off this morning, when several signals are off together, or nil. For information
     /// only: it names no illness and changes no insulin.
     var unusualNote: String? {
+        unusualSignals.map { "\($0) A hard day, poor sleep, alcohol or getting sick can all do this." }
+    }
+
+    /// The same notice without the explanation, for the short page on Home.
+    var unusualSignals: String? {
         let words = [
             "restingHeartRate": "resting heart rate is up",
             "hrvMs": "HRV is down",
@@ -132,8 +137,7 @@ struct WhoopRecovery: Codable, Equatable {
         ]
         let off = (unlikeUsual ?? []).compactMap { words[$0] }
         guard !off.isEmpty else { return nil }
-        return "Not like your usual: \(off.joined(separator: ", ")). "
-            + "A hard day, poor sleep, alcohol or getting sick can all do this."
+        return "Not like your usual: \(off.joined(separator: ", "))."
     }
 
     // MARK: Main sleep
@@ -337,7 +341,7 @@ enum WhoopMacAnswer: Equatable {
     func note(now: Date, calendar: Calendar = .current) -> String? {
         switch self {
         case .notSetUp:
-            return "Connect your private WHOOP relay or add your Mac mini's address in Details to see your WHOOP Recovery score and HRV."
+            return "Connect your private WHOOP relay or add your Mac mini's address in Settings → WHOOP → Recovery and sleep to see your WHOOP Recovery score and HRV."
         case .unreachable:
             return "Could not reach the Mac mini. Check that Tailscale is on."
         case .failed:

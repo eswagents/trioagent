@@ -2,13 +2,37 @@ import Charts
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The WHOOP screens. `home` opens from the badge on Home and holds only what Evan needs daily.
+/// `menu` opens from Settings and leads to the detail pages.
+enum WhoopPage {
+    case home
+    case menu
+    case recovery
+    case insulin
+    case workouts
+    case scores
+    case connection
+
+    static let details: [WhoopPage] = [.recovery, .insulin, .workouts, .scores, .connection]
+
+    var title: String {
+        switch self {
+        case .home,
+             .menu: return "WHOOP"
+        case .recovery: return "Recovery and sleep"
+        case .insulin: return "Insulin and learning"
+        case .workouts: return "Workouts"
+        case .scores: return "Scores and history"
+        case .connection: return "Connection and Bluetooth"
+        }
+    }
+}
+
 struct WhoopTesterView: View {
     @ObservedObject var service: WhoopService
+    let page: WhoopPage
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppState.self) private var appState
-    /// Nine sections stacked up, most of them diagnostics. The top of the screen is kept to what
-    /// Evan needs daily: whether WHOOP is connected, what mark-e did and why, and how to undo it.
-    @AppStorage("whoop.showDetails") private var showDetails = false
     @AppStorage(WhoopRelayAccess.enabledKey) private var relayEnabled = false
     @State private var macAddress = ""
     @State private var macAddressRejected = false
@@ -18,54 +42,111 @@ struct WhoopTesterView: View {
     }
 
     var body: some View {
-        let current = snapshot
-        Form {
-            if service.questionAsked != nil { questionSection }
-            if current.troubleshooting != .none { troubleshootingSection(current) }
-            morningSection
-            heartRateSection(current)
-            insulinSection
-            Section {
-                Button(showDetails ? "Hide details" : "Details") {
-                    withAnimation { showDetails.toggle() }
-                }
-                .accessibilityHint(
-                    showDetails
-                        ? "Hides last night in full, learning, past sessions, scores, history and Bluetooth"
-                        : "Shows last night in full, learning, past sessions, scores, history and Bluetooth"
-                )
-            }
-            if showDetails {
-                NavigationLink("Workout review") { WorkoutReviewView(service: service) }
-                recoverySection
-                WhoopRelaySettingsSection(service: service)
-                learningSection
-                recentSessionsSection
-                scoresSection
-                WhoopHistorySection { workouts in
-                    let records = workouts.map { WhoopWorkoutRecord.fromCSV($0, firstSeenAt: Date()) }
-                    service.syncWorkouts(records)
-                }
-                connectionSection
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(appState.trioBackgroundColor(for: colorScheme))
-        .navigationTitle("WHOOP")
-        .navigationBarTitleDisplayMode(.automatic)
-        .onAppear { service.refresh() }
-        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in service.refresh() }
-        .onDisappear { service.stopScan() }
+        Form { sections(snapshot) }
+            .scrollContentBackground(.hidden)
+            .background(appState.trioBackgroundColor(for: colorScheme))
+            .navigationTitle(page.title)
+            .navigationBarTitleDisplayMode(.automatic)
+            .onAppear { service.refresh() }
+            .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in service.refresh() }
+            .onDisappear { service.stopScan() }
     }
 
-    /// Last night, from WHOOP by way of the Mac mini, or from Apple Health. Shown, not acted on:
-    /// see `WhoopRecovery.approvedForDosing`.
-    /// Last night at a glance. Every number, and where it came from, is under Details.
-    private var morningSection: some View {
-        Section(header: Text("This morning")) {
+    @ViewBuilder private func sections(_ current: WhoopConnectivitySnapshot) -> some View {
+        switch page {
+        case .home:
+            if service.questionAsked != nil { questionSection }
+            if current.troubleshooting != .none { troubleshootingSection(current) }
+            homeHeartRateSection(current)
+            homeInsulinSection
+            homeRecoverySection
+        case .menu:
+            if service.questionAsked != nil { questionSection }
+            Section {
+                ForEach(WhoopPage.details, id: \.self) { detail in
+                    NavigationLink(detail.title) { WhoopTesterView(service: service, page: detail) }
+                }
+            }
+            .listRowBackground(Color.chart)
+        case .recovery:
+            if service.recoveryNote == nil, service.recovery != nil { morningSection }
+            recoverySection
+            WhoopRelaySettingsSection(service: service)
+        case .insulin:
+            insulinSection
+            learningSection
+        case .workouts:
+            Section {
+                NavigationLink("Workout review") { WorkoutReviewView(service: service) }
+            }
+            .listRowBackground(Color.chart)
+            recentSessionsSection
+        case .scores:
+            scoresSection
+            WhoopHistorySection { workouts in
+                let records = workouts.map { WhoopWorkoutRecord.fromCSV($0, firstSeenAt: Date()) }
+                service.syncWorkouts(records)
+            }
+        case .connection:
+            if current.troubleshooting != .none { troubleshootingSection(current) }
+            connectionSection
+            heartRateSection(current)
+        }
+    }
+
+    private func homeHeartRateSection(_ current: WhoopConnectivitySnapshot) -> some View {
+        Section {
+            LabeledContent("Heart rate", value: current.liveHeartRate.map { "\($0) bpm" } ?? current.summary)
+            if current.badge == .notPaired {
+                Text("Set up in Settings → WHOOP → Connection and Bluetooth.").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .listRowBackground(Color.chart)
+    }
+
+    /// Whether WHOOP is holding insulin back, until when, and how to undo it. The reasons and the
+    /// before/with table are on the Insulin page. Every warning stays here.
+    private var homeInsulinSection: some View {
+        let percentLess = WhoopInsulinScale.highest - service.percentNow
+        let cut = service.scale.flatMap { Date() < $0.fadeEnd && percentLess > 0 ? $0 : nil }
+        return Section(footer: Text("Test only. Never dose from this screen.")) {
+            if let running = service.running { runningRow(running) }
+            if let cut {
+                LabeledContent("Insulin") {
+                    Text("\(percentLess)% less until ") + Text(cut.fadeEnd, style: .time)
+                }
+            }
+            if service.running == nil, cut == nil { LabeledContent("Insulin", value: "Not changed by WHOOP") }
+            gymButton
+            insulinWarnings
+        }
+        .listRowBackground(Color.chart)
+    }
+
+    private var homeRecoverySection: some View {
+        Section {
             if let note = service.recoveryNote {
                 Text(note).foregroundStyle(.secondary)
             } else if let recovery = service.recovery {
+                if let score = recovery.recoveryScore {
+                    LabeledContent("Recovery", value: "\(Int(score.rounded()))%")
+                }
+                LabeledContent("Sleep", value: recovery.sleepHours.map { String(format: "%.1f h", $0) } ?? "Not recorded")
+                if let unusual = recovery.unusualSignals {
+                    Label(unusual, systemImage: "info.circle").font(.subheadline)
+                }
+            } else {
+                LabeledContent("Recovery", value: "Not read yet")
+            }
+        }
+        .listRowBackground(Color.chart)
+    }
+
+    /// Last night at a glance. Every number, and where it came from, is in the section below it.
+    /// Shown, not acted on: see `WhoopRecovery.approvedForDosing`.
+    private var morningSection: some View {
+        Section(header: Text("This morning")) {
+            if let recovery = service.recovery {
                 VStack(alignment: .leading, spacing: 6) {
                     if let score = recovery.recoveryScore {
                         HStack(alignment: .firstTextBaseline) {
@@ -92,9 +173,6 @@ struct WhoopTesterView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-            }
-            if let note = service.macNote {
-                Text(note).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .listRowBackground(Color.chart)
@@ -239,7 +317,7 @@ struct WhoopTesterView: View {
         let copy = service.isRetrying
             ? (
                 title: "Reconnecting to your WHOOP",
-                detail: "This takes up to \(Int(WhoopService.manualRetryLimit)) seconds. The result shows below.",
+                detail: "This takes up to \(Int(WhoopService.manualRetryLimit)) seconds. The result is in Settings → WHOOP → Connection and Bluetooth.",
                 symbol: "arrow.triangle.2.circlepath.circle"
             )
             : troubleshootingCopy(current.troubleshooting)
@@ -251,27 +329,6 @@ struct WhoopTesterView: View {
                 Text(copy.detail)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            }
-            if let lastValid = current.lastValidReadingAt {
-                LabeledContent("Last valid reading") {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(lastValid, style: .time)
-                        Text(WhoopConnectivity.elapsedDescription(current.secondsSinceLastValidReading))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            if let reconnect = service.lastReconnectResult {
-                LabeledContent("Latest reconnect") {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(reconnect.message)
-                            .multilineTextAlignment(.trailing)
-                        Text(reconnect.date, style: .time)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
             }
             if !service.isDemo, service.pairedName != nil, service.bluetoothAvailability == .poweredOn {
                 Button(service.isRetrying ? "Retrying…" : "Retry connection") { service.retryConnection() }
@@ -313,7 +370,7 @@ struct WhoopTesterView: View {
                     "The strap is sending 0 bpm. In the WHOOP app, turn Heart Rate Broadcast off and on. If it stays at 0, restart the strap from its device settings."
             case .unreadable:
                 detail =
-                    "The strap is sending heart rate in a form mark-e cannot read. Send a screenshot of the Ignored message row below."
+                    "The strap is sending heart rate in a form mark-e cannot read. Send a screenshot of the Ignored message row in Settings → WHOOP → Connection and Bluetooth."
             case nil:
                 detail =
                     "The strap is connected but sending no heart rate. In the WHOOP app, turn Heart Rate Broadcast off and on. If that does not help, restart the strap from its device settings."
@@ -398,30 +455,45 @@ struct WhoopTesterView: View {
             )
         ) {
             if let running = service.running {
-                LabeledContent(running.isEarlyGym ? "\(running.name), before the session" : running.name) {
-                    Text("\(running.target.formatted()) mg/dL until ") + Text(running.end, style: .time)
-                }
-                if running.isWhoopGym {
-                    snapshots
-                    Button("Cancel WHOOP Gym", role: .destructive) { service.cancelGym() }.disabled(service.isBusy)
-                }
+                runningRow(running)
+                if running.isWhoopGym { snapshots }
             } else {
                 LabeledContent("Temp target", value: "None")
-                // A cut that only reacts to a finished workout cannot take back insulin already given.
-                Button("Gym in about an hour") { service.startEarlyGym() }.disabled(service.isBusy)
             }
+            gymButton
             if let scale = service.scale, Date() < scale.fadeEnd {
                 LabeledContent("Experimental profile scale") {
                     Text("\(service.percentNow)% requested until ") + Text(scale.fadeEnd, style: .time)
                 }
                 Text(scale.reason).font(.footnote).foregroundStyle(.secondary)
             }
-            if let blocked = service.algorithmLock { Text(blocked).foregroundStyle(.orange) }
             if let answer = service.lastAnswer { LabeledContent("Last answer", value: answer) }
-            if let note = service.note { Text(note).foregroundStyle(.orange) }
-            if let lock = service.insulinLock { Text(lock).font(.footnote).foregroundStyle(.secondary) }
+            insulinWarnings
         }
         .listRowBackground(Color.chart)
+    }
+
+    private func runningRow(_ running: WhoopGymTarget.Running) -> some View {
+        LabeledContent(running.isEarlyGym ? "\(running.name), before the session" : running.name) {
+            Text("\(running.target.formatted()) mg/dL until ") + Text(running.end, style: .time)
+        }
+    }
+
+    @ViewBuilder private var gymButton: some View {
+        if let running = service.running {
+            if running.isWhoopGym {
+                Button("Cancel WHOOP Gym", role: .destructive) { service.cancelGym() }.disabled(service.isBusy)
+            }
+        } else {
+            // A cut that only reacts to a finished workout cannot take back insulin already given.
+            Button("Gym in about an hour") { service.startEarlyGym() }.disabled(service.isBusy)
+        }
+    }
+
+    @ViewBuilder private var insulinWarnings: some View {
+        if let blocked = service.algorithmLock { Text(blocked).foregroundStyle(.orange) }
+        if let note = service.note { Text(note).foregroundStyle(.orange) }
+        if let lock = service.insulinLock, lock != service.note { Text(lock).font(.footnote).foregroundStyle(.secondary) }
     }
 
     @ViewBuilder private var snapshots: some View {
@@ -779,10 +851,10 @@ struct WhoopHomeButton: View {
                 + (cutting.map { ", holding insulin back, \($0)" } ?? "")
                 + (asking ? ", question waiting" : "")
         )
-        .accessibilityHint("Opens WHOOP details")
+        .accessibilityHint("Opens the short WHOOP page")
         .sheet(isPresented: $isPresented) {
             NavigationStack {
-                WhoopTesterView(service: service)
+                WhoopTesterView(service: service, page: .home)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { isPresented = false } }
                     }
@@ -815,7 +887,7 @@ struct WhoopSettingsRow: View {
         }
         .accessibilityHint("Turning this off returns insulin to normal straight away, even during a workout.")
 
-        NavigationLink(destination: WhoopTesterView(service: service)) {
+        NavigationLink(destination: WhoopTesterView(service: service, page: .menu)) {
             LabeledContent("WHOOP") {
                 if service.questionAsked != nil { Text("Question waiting").foregroundStyle(.orange) }
             }

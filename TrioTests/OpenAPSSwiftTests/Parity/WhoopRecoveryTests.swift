@@ -366,7 +366,8 @@ import Testing
         reading.unlikeUsual = []
         #expect(reading.unusualNote == nil)
         reading.unlikeUsual = ["restingHeartRate", "hrvMs", "somethingNewer"]
-        #expect(reading.unusualNote?.hasPrefix("Not like your usual: resting heart rate is up, HRV is down.") == true)
+        #expect(reading.unusualSignals == "Not like your usual: resting heart rate is up, HRV is down.")
+        #expect(reading.unusualNote?.hasPrefix("Not like your usual: resting heart rate is up, HRV is down. A hard day") == true)
         #expect(WhoopRecovery.percent(for: reading, now: date(30, 8), calendar: calendar) == 100)
     }
 

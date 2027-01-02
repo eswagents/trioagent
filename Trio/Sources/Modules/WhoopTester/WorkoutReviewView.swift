@@ -127,8 +127,8 @@ struct WorkoutReviewView: View {
         .fileImporter(isPresented: $selecting, allowedContentTypes: [.commaSeparatedText]) { result in
             guard case let .success(url) = result else { return }
             Task {
-                let ok = await feed.preview(url)
-                csvError = !ok
+                let loaded = await feed.preview(url)
+                csvError = !loaded
             }
         }
         .task {

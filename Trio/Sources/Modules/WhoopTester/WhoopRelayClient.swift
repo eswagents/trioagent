@@ -286,11 +286,11 @@ actor WhoopRelayClient {
             return data
         case 401:
             throw WhoopRelayError.reconnectRequired(
-                "WHOOP sign-in expired. Open WHOOP → Details and tap Sign in to WHOOP."
+                "WHOOP sign-in expired. Open Settings → WHOOP → Recovery and sleep and tap Sign in to WHOOP."
             )
         case 403:
             throw WhoopRelayError.invalidRelayKey(
-                "Private relay key rejected. Check your relay key in WHOOP → Details."
+                "Private relay key rejected. Check your relay key in Settings → WHOOP → Recovery and sleep."
             )
         case 404:
             throw WhoopRelayError.noData(
