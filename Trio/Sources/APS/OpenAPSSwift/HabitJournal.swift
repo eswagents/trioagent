@@ -39,11 +39,12 @@ struct HabitDay: Hashable, Comparable, Identifiable {
         return calendar
     }
 
-    /// 6 AM on this date. A key that is not a date gives the distant past, which never holds readings.
-    func start(in zone: TimeZone) -> Date {
+    /// 6 AM on this date, unless another hour is given. A key that is not a date gives the distant past,
+    /// which never holds readings.
+    func start(in zone: TimeZone, hour: Int = startHour) -> Date {
         let parts = key.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return .distantPast }
-        let wanted = DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: Self.startHour)
+        let wanted = DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: hour)
         return Self.gregorian(zone).date(from: wanted) ?? .distantPast
     }
 
@@ -120,6 +121,164 @@ struct HabitArchive: Codable, Equatable {
 
     func canEdit(_ day: HabitDay, today: HabitDay) -> Bool {
         day <= today && day >= today.adding(-Self.editableDays)
+    }
+}
+
+// MARK: - Glucose for one day
+
+extension HabitDaySummary {
+    static let slot: TimeInterval = 300
+    static let neededCoverage = 0.7
+
+    /// Nil until the day is over, or when too much of it has no reading.
+    static func make(day: HabitDay, zone: TimeZone, readings: [(Date, Double)], now: Date) -> HabitDaySummary? {
+        let window = day.window(in: zone)
+        guard window.duration > 0, now >= window.end else { return nil }
+
+        // Two apps uploading the same sensor give two readings in a slot. They count once.
+        var slots: [Int: [Double]] = [:]
+        for (date, value) in readings where value.isFinite && value > 0 && date >= window.start && date < window.end {
+            slots[Int(date.timeIntervalSince(window.start) / slot), default: []].append(value)
+        }
+        let values = slots.mapValues { $0.reduce(0, +) / Double($0.count) }
+        let coverage = Double(values.count) / (window.duration / slot)
+        guard coverage >= neededCoverage else { return nil }
+
+        func share(_ values: [Double], where test: (Double) -> Bool) -> Double {
+            100 * Double(values.filter(test).count) / Double(values.count)
+        }
+        let all = Array(values.values)
+        let midnight = day.adding(1).start(in: zone, hour: 0)
+        let firstNightSlot = Int(midnight.timeIntervalSince(window.start) / slot)
+        let night = values.filter { $0.key >= firstNightSlot }.map(\.value)
+        let nightCovered = Double(night.count) >= neededCoverage * window.end.timeIntervalSince(midnight) / slot
+
+        return HabitDaySummary(
+            readings: all.count,
+            coverage: coverage,
+            inRange: share(all) { (70 ... 180).contains($0) },
+            below: share(all) { $0 < 70 },
+            above: share(all) { $0 > 180 },
+            average: all.reduce(0, +) / Double(all.count),
+            overnightInRange: nightCovered ? share(night) { (70 ... 180).contains($0) } : nil
+        )
+    }
+}
+
+extension HabitArchive {
+    /// Trio deletes old readings, so a day read again later can hold less. The fuller one is kept.
+    mutating func keep(_ summary: HabitDaySummary, for day: HabitDay) {
+        if let saved = summaries[day.key], saved.readings > summary.readings { return }
+        summaries[day.key] = summary
+    }
+}
+
+// MARK: - Impacts
+
+/// How time in range on a habit's yes days compares with its no days. A link, never a cause.
+struct HabitImpact: Identifiable, Equatable {
+    static let windowDays = 90
+    static let daysToUnlock = 5
+    static let daysToTrust = 15
+    /// Gaps smaller than this many points are called negligible.
+    static let smallestGap = 3.0
+    /// How many standard errors a gap needs, which is about a 1 in 100 chance from luck alone.
+    static let neededErrors = 2.6
+
+    enum Level: Equatable {
+        case locked(yesNeeded: Int, noNeeded: Int)
+        case early
+        case negligible
+        case unclear
+        case significant
+    }
+
+    struct Side: Equatable {
+        let days: Int
+        let inRange: Double
+        let below: Double
+        let above: Double
+        let average: Double
+        let overnight: Double?
+    }
+
+    let id: String
+    let level: Level
+    /// Yes days minus no days, in points of time in range. Nil while locked.
+    let points: Double?
+    let yes: Side?
+    let no: Side?
+    let yesDays: Int
+    let noDays: Int
+
+    /// Every habit asked about or answered in the window: most harmful first, then the closest to unlocking.
+    static func all(_ archive: HabitArchive, today: HabitDay) -> [HabitImpact] {
+        let first = today.adding(-windowDays)
+        var yes: [String: [HabitDaySummary]] = [:]
+        var no: [String: [HabitDaySummary]] = [:]
+        var ids = Set(archive.active + HabitLibrary.automatic.map(\.id))
+        for (key, answers) in archive.answers {
+            let day = HabitDay(key: key)
+            guard day >= first, day < today else { continue }
+            ids.formUnion(answers.keys)
+            guard !archive.simulatedDays.contains(key), let summary = archive.summaries[key] else { continue }
+            for (id, answer) in answers {
+                if answer.yes { yes[id, default: []].append(summary) } else { no[id, default: []].append(summary) }
+            }
+        }
+        return ids.map { impact($0, yes: yes[$0] ?? [], no: no[$0] ?? []) }.sorted { a, b in
+            switch (a.points, b.points) {
+            case let (x?, y?): return x == y ? a.id < b.id : x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return a.daysMissing == b.daysMissing ? a.id < b.id : a.daysMissing < b.daysMissing
+            }
+        }
+    }
+
+    private var daysMissing: Int {
+        if case let .locked(yesNeeded, noNeeded) = level { return yesNeeded + noNeeded }
+        return 0
+    }
+
+    private static func impact(_ id: String, yes: [HabitDaySummary], no: [HabitDaySummary]) -> HabitImpact {
+        let missing = (max(0, daysToUnlock - yes.count), max(0, daysToUnlock - no.count))
+        guard missing == (0, 0) else {
+            return HabitImpact(
+                id: id, level: .locked(yesNeeded: missing.0, noNeeded: missing.1), points: nil,
+                yes: nil, no: nil, yesDays: yes.count, noDays: no.count
+            )
+        }
+        let points = mean(yes.map(\.inRange)) - mean(no.map(\.inRange))
+        let error = (squaredError(yes.map(\.inRange)) + squaredError(no.map(\.inRange))).squareRoot()
+        let level: Level
+        if min(yes.count, no.count) < daysToTrust { level = .early }
+        else if abs(points) < smallestGap { level = .negligible }
+        else { level = abs(points) >= neededErrors * error ? .significant : .unclear }
+        return HabitImpact(
+            id: id, level: level, points: points, yes: side(yes), no: side(no),
+            yesDays: yes.count, noDays: no.count
+        )
+    }
+
+    private static func side(_ days: [HabitDaySummary]) -> Side {
+        let nights = days.compactMap(\.overnightInRange)
+        return Side(
+            days: days.count,
+            inRange: mean(days.map(\.inRange)),
+            below: mean(days.map(\.below)),
+            above: mean(days.map(\.above)),
+            average: mean(days.map(\.average)),
+            overnight: nights.isEmpty ? nil : mean(nights)
+        )
+    }
+
+    private static func mean(_ values: [Double]) -> Double { values.reduce(0, +) / Double(values.count) }
+
+    /// The sample variance divided by the number of days.
+    private static func squaredError(_ values: [Double]) -> Double {
+        let middle = mean(values)
+        return values.reduce(0) { $0 + ($1 - middle) * ($1 - middle) } / Double(values.count - 1) / Double(values.count)
     }
 }
 

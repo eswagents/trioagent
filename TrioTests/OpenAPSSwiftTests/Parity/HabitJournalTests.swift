@@ -147,4 +147,187 @@ import Testing
         #expect(HabitLibrary.automatic.map(\.id) == [HabitLibrary.sleptShort, HabitLibrary.workedOut])
         #expect(HabitArchive().active.isEmpty)
     }
+
+    // MARK: Day summaries
+
+    /// One reading in each of the first `slots` five-minute slots of a day.
+    func readings(_ key: String, slots: Int, value: Double = 100, offset: Double = 60) -> [(Date, Double)] {
+        let start = day(key).window(in: newYork).start
+        return (0 ..< slots).map { (start.addingTimeInterval(Double($0) * 300 + offset), value) }
+    }
+
+    func summary(_ key: String, _ readings: [(Date, Double)], now: Date? = nil) -> HabitDaySummary? {
+        HabitDaySummary.make(
+            day: day(key),
+            zone: newYork,
+            readings: readings,
+            now: now ?? day(key).window(in: newYork).end
+        )
+    }
+
+    @Test func summaryNeedsSeventyPercent() {
+        #expect(summary("2027-01-01", readings("2027-01-01", slots: 201)) == nil)
+        #expect(summary("2027-01-01", readings("2027-01-01", slots: 202))?.readings == 202)
+    }
+
+    @Test func clockChangeUsesRealLength() {
+        #expect(summary("2027-03-13", readings("2027-03-13", slots: 193)) == nil)
+        #expect(summary("2027-03-13", readings("2027-03-13", slots: 194)) != nil)
+    }
+
+    @Test func duplicatesCountOnce() {
+        let once = readings("2027-01-01", slots: 250)
+        let twice = once + readings("2027-01-01", slots: 250, offset: 200)
+        #expect(summary("2027-01-01", twice) == summary("2027-01-01", once))
+        #expect(summary("2027-01-01", readings("2027-01-01", slots: 150) + readings("2027-01-01", slots: 150, offset: 200)) == nil)
+    }
+
+    @Test func unfinishedDayIsSkipped() {
+        let end = day("2027-01-01").window(in: newYork).end
+        #expect(summary("2027-01-01", readings("2027-01-01", slots: 280), now: end - 60) == nil)
+        #expect(summary("2027-01-01", readings("2027-01-01", slots: 280), now: end) != nil)
+    }
+
+    @Test func otherDaysAndBadReadingsAreLeftOut() {
+        let good = readings("2027-01-01", slots: 250)
+        let noise = readings("2026-12-31", slots: 288, value: 300) + readings("2027-01-02", slots: 10, value: 300)
+            + [(good[0].0, 0), (good[1].0, .nan)]
+        #expect(summary("2027-01-01", good + noise) == summary("2027-01-01", good))
+    }
+
+    @Test func rangeEdges() throws {
+        let values: [Double] = [69, 70, 180, 181]
+        let mixed = readings("2027-01-01", slots: 288).enumerated().map { ($1.0, values[$0 % 4]) }
+        let result = try #require(summary("2027-01-01", mixed))
+        #expect(result.inRange == 50)
+        #expect(result.below == 25)
+        #expect(result.above == 25)
+        #expect(result.average == 125)
+    }
+
+    /// Midnight is 18 hours in, so slots 216 to 287 are overnight.
+    @Test func overnightIsMidnightToSix() throws {
+        let split = readings("2027-01-01", slots: 288).enumerated().map { ($1.0, $0 >= 216 ? 200.0 : 100.0) }
+        let result = try #require(summary("2027-01-01", split))
+        #expect(result.overnightInRange == 0)
+        #expect(result.inRange == 75)
+        #expect(summary("2027-01-01", readings("2027-01-01", slots: 216))?.overnightInRange == nil)
+    }
+
+    func saved(_ inRange: Double, readings: Int = 280) -> HabitDaySummary {
+        HabitDaySummary(
+            readings: readings, coverage: 1, inRange: inRange, below: 5, above: 95 - inRange,
+            average: 140, overnightInRange: inRange
+        )
+    }
+
+    /// Trio deletes readings at 90 days, so an old day read again holds less than what was saved.
+    @Test func fewerReadingsNeverReplace() {
+        var archive = HabitArchive()
+        archive.keep(saved(80, readings: 280), for: day("2027-01-01"))
+        archive.keep(saved(10, readings: 210), for: day("2027-01-01"))
+        #expect(archive.summaries["2027-01-01"]?.inRange == 80)
+        archive.keep(saved(70, readings: 285), for: day("2027-01-01"))
+        #expect(archive.summaries["2027-01-01"]?.inRange == 70)
+    }
+
+    // MARK: Impacts
+
+    let today = HabitDay(key: "2027-04-01")
+
+    /// Yes days first, then no days, going back from yesterday.
+    func archive(_ id: String = "h", yes: [Double], no: [Double]) -> HabitArchive {
+        var archive = HabitArchive()
+        archive.active = [id]
+        add(id, yes: yes, no: no, to: &archive)
+        return archive
+    }
+
+    func add(_ id: String, yes: [Double], no: [Double], to archive: inout HabitArchive) {
+        for (index, value) in (yes + no).enumerated() {
+            let key = today.adding(-1 - index).key
+            archive.summaries[key] = saved(value)
+            archive.answers[key, default: [:]][id] = HabitAnswer(yes: index < yes.count)
+        }
+    }
+
+    func impact(_ archive: HabitArchive, _ id: String = "h") -> HabitImpact? {
+        HabitImpact.all(archive, today: today).first { $0.id == id }
+    }
+
+    func alternating(_ a: Double, _ b: Double) -> [Double] { (0 ..< 15).map { $0 % 2 == 0 ? a : b } }
+
+    @Test func blankIsNotNo() {
+        var archive = archive(yes: [60], no: [80])
+        archive.summaries[today.adding(-9).key] = saved(50)
+        archive.answers[today.adding(-9).key] = ["other": HabitAnswer(yes: true)]
+        #expect(impact(archive)?.yesDays == 1)
+        #expect(impact(archive)?.noDays == 1)
+    }
+
+    @Test func answersWithoutGlucoseDoNotCount() {
+        var archive = archive(yes: [60], no: [80])
+        archive.answers[today.adding(-9).key] = ["h": HabitAnswer(yes: true)]
+        #expect(impact(archive)?.yesDays == 1)
+    }
+
+    @Test func unlocksAtFive() {
+        let locked = impact(archive(yes: [50, 50, 50, 50], no: [80, 80, 80, 80, 80]))
+        #expect(locked?.level == .locked(yesNeeded: 1, noNeeded: 0))
+        #expect(locked?.points == nil)
+        let early = impact(archive(yes: [50, 50, 50, 50, 50], no: [80, 80, 80, 80, 80]))
+        #expect(early?.level == .early)
+        #expect(early?.points == -30)
+        #expect(early?.yes?.days == 5)
+        #expect(early?.no?.inRange == 80)
+    }
+
+    @Test func earlyUntilBothReachFifteen() {
+        #expect(impact(archive(yes: Array(alternating(58, 62).dropLast()), no: alternating(78, 82)))?.level == .early)
+    }
+
+    @Test func labelsFromFifteen() throws {
+        let clear = try #require(impact(archive(yes: alternating(58, 62), no: alternating(78, 82))))
+        #expect(clear.level == .significant)
+        #expect(abs((clear.points ?? 0) + 20) < 0.001)
+        #expect(impact(archive(yes: alternating(58, 62), no: alternating(60, 64)))?.level == .negligible)
+        #expect(impact(archive(yes: alternating(40, 90), no: alternating(45, 95)))?.level == .unclear)
+    }
+
+    @Test func onlyNinetyDays() {
+        var archive = HabitArchive()
+        archive.active = ["h"]
+        for back in [90, 91] {
+            archive.summaries[today.adding(-back).key] = saved(80)
+            archive.answers[today.adding(-back).key] = ["h": HabitAnswer(yes: true)]
+        }
+        #expect(impact(archive)?.yesDays == 1)
+    }
+
+    @Test func simulatedDaysIgnored() {
+        var archive = archive(yes: [60, 60], no: [80])
+        archive.simulatedDays = [today.adding(-1).key]
+        #expect(impact(archive)?.yesDays == 1)
+    }
+
+    @Test func harmfulFirst() {
+        var archive = HabitArchive()
+        archive.active = ["good", "far", "near", "bad"]
+        add("good", yes: [90, 90, 90, 90, 90], no: [70, 70, 70, 70, 70], to: &archive)
+        for index in 0 ..< 10 {
+            let key = today.adding(-1 - index).key
+            archive.answers[key]?["bad"] = HabitAnswer(yes: index >= 5)
+            if index < 4 || index > 4 { archive.answers[key]?["near"] = HabitAnswer(yes: index < 4) }
+            if index == 0 { archive.answers[key]?["far"] = HabitAnswer(yes: true) }
+        }
+        let asked = HabitImpact.all(archive, today: today).map(\.id).filter { !$0.hasPrefix("auto.") }
+        #expect(asked == ["bad", "good", "near", "far"])
+    }
+
+    /// Taking a habit off the list keeps what it already showed.
+    @Test func removedHabitsKeepTheirImpact() {
+        var archive = archive(yes: [50, 50, 50, 50, 50], no: [80, 80, 80, 80, 80])
+        archive.active = []
+        #expect(impact(archive)?.level == .early)
+    }
 }
