@@ -95,9 +95,9 @@ enum WhoopRelayError: LocalizedError, Equatable {
                 return "WHOOP rate limit reached. Try again after \(formattedTime)."
             }
             return "\(base) Try again after \(formattedTime)."
-        case let .reconnectRequired(message),
-             let .invalidRelayKey(message),
+        case let .invalidRelayKey(message),
              let .noData(message),
+             let .reconnectRequired(message),
              let .unavailable(message):
             return message
         }
@@ -107,8 +107,8 @@ enum WhoopRelayError: LocalizedError, Equatable {
         switch self {
         case let .rateLimited(retryAt, message):
             return .rateLimited(retryAt: retryAt, message: message)
-        case let .reconnectRequired(message),
-             let .invalidRelayKey(message):
+        case let .invalidRelayKey(message),
+             let .reconnectRequired(message):
             return .relayAuthRequired(message)
         case let .noData(message),
              let .unavailable(message):
@@ -148,8 +148,8 @@ actor WhoopRelayClient {
             case .connect,
                  .disconnect:
                 return "POST"
-            case .status,
-                 .recovery,
+            case .recovery,
+                 .status,
                  .workouts:
                 return "GET"
             }
@@ -172,16 +172,16 @@ actor WhoopRelayClient {
     }
 
     private let session: URLSession
-    private let accessProvider: @Sendable () throws -> WhoopRelayAccess
-    private let nowProvider: @Sendable () -> Date
+    private let accessProvider: @Sendable() throws -> WhoopRelayAccess
+    private let nowProvider: @Sendable() -> Date
     private var cache: [Route: (expiry: Date, data: Data)] = [:]
     private var blocked: [Route: Date] = [:]
     private var generation = 0
 
     init(
         configuration: URLSessionConfiguration = .ephemeral,
-        accessProvider: @escaping @Sendable () throws -> WhoopRelayAccess = { try WhoopRelayAccess.read() },
-        nowProvider: @escaping @Sendable () -> Date = { Date() }
+        accessProvider: @escaping @Sendable() throws -> WhoopRelayAccess = { try WhoopRelayAccess.read() },
+        nowProvider: @escaping @Sendable() -> Date = { Date() }
     ) {
         session = URLSession(configuration: configuration, delegate: NoRelayRedirects(), delegateQueue: nil)
         self.accessProvider = accessProvider
@@ -286,11 +286,11 @@ actor WhoopRelayClient {
             return data
         case 401:
             throw WhoopRelayError.reconnectRequired(
-                "WHOOP sign-in expired. Open WHOOP → Details and tap Sign in to WHOOP."
+                "WHOOP sign-in expired. Open Settings → WHOOP → Recovery and sleep and tap Sign in to WHOOP."
             )
         case 403:
             throw WhoopRelayError.invalidRelayKey(
-                "Private relay key rejected. Check your relay key in WHOOP → Details."
+                "Private relay key rejected. Check your relay key in Settings → WHOOP → Recovery and sleep."
             )
         case 404:
             throw WhoopRelayError.noData(

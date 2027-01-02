@@ -280,8 +280,7 @@ import Testing
         #expect(WhoopMacAnswer.unreachable.note(now: now, calendar: calendar)?.contains("Tailscale") == true)
     }
 
-    @Test("Relay rate limit and auth/availability answers never claim Tailscale and remain retryable")
-    func relayAnswers() throws {
+    @Test("Relay rate limit and auth/availability answers never claim Tailscale and remain retryable") func relayAnswers() throws {
         let now = date(30, 8)
         let retryAt = date(30, 8).addingTimeInterval(180)
         let limited = WhoopMacAnswer.rateLimited(retryAt: retryAt, message: "WHOOP rate limit reached.")
@@ -367,7 +366,8 @@ import Testing
         reading.unlikeUsual = []
         #expect(reading.unusualNote == nil)
         reading.unlikeUsual = ["restingHeartRate", "hrvMs", "somethingNewer"]
-        #expect(reading.unusualNote?.hasPrefix("Not like your usual: resting heart rate is up, HRV is down.") == true)
+        #expect(reading.unusualSignals == "Not like your usual: resting heart rate is up, HRV is down.")
+        #expect(reading.unusualNote?.hasPrefix("Not like your usual: resting heart rate is up, HRV is down. A hard day") == true)
         #expect(WhoopRecovery.percent(for: reading, now: date(30, 8), calendar: calendar) == 100)
     }
 

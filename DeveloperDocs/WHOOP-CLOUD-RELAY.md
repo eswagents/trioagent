@@ -34,7 +34,7 @@ Save the output somewhere safe (such as Apple Passwords / 1Password) so you can 
 
 ## 3. Deploy the Cloudflare Worker (Free Plan)
 
-The standalone Worker lives at `/Users/evanwamstad/whoop-relay` and uses:
+The standalone Worker lives at `~/whoop-relay` and uses:
 - **Free plan only** (`workers_dev = true`, `observability.enabled = false`, `preview_urls = false`)
 - **One SQLite-backed Durable Object** (`WhoopRelayOwner` via `new_sqlite_classes`) — **no Cloudflare KV**
 - **Hard rolling rate limits:** 24 requests / rolling minute and 2,000 requests / rolling day (including token refreshes and retries)
@@ -42,7 +42,7 @@ The standalone Worker lives at `/Users/evanwamstad/whoop-relay` and uses:
 1. Run the local tests and dry-run smoke suite first:
 
 ```bash
-cd /Users/evanwamstad/whoop-relay
+cd ~/whoop-relay
 pnpm test
 pnpm smoke
 ```
@@ -66,7 +66,7 @@ npx wrangler deploy
 5. Store the four encrypted secrets in Cloudflare:
 
 ```bash
-cd /Users/evanwamstad/whoop-relay
+cd ~/whoop-relay
 npx wrangler secret put ORIGIN
 # Paste: https://mark-e-whoop-relay.<your-subdomain>.workers.dev   (NO trailing slash!)
 
@@ -91,20 +91,20 @@ curl -s https://mark-e-whoop-relay.<your-subdomain>.workers.dev/health
 
 ## 4. Pair `mark-e` on your iPhone
 
-1. Open **mark-e** → **WHOOP** → **Details** (or **Workout review**).
+1. Open **mark-e** → **Settings** → **WHOOP** → **Recovery and sleep**.
 2. Under **Private WHOOP relay**:
    - **Worker address:** enter `mark-e-whoop-relay.<your-subdomain>.workers.dev` (or full `https://...workers.dev` URL).
    - **Private relay key:** paste your 64-character `RELAY_KEY` (stored only in your iPhone's Keychain with `AfterFirstUnlockThisDeviceOnly`).
 3. Tap **Connect WHOOP**.
 4. Sign in to WHOOP in Safari and approve read access (`offline read:workout read:cycles read:recovery read:sleep`).
-5. When you see `"WHOOP connected. Return to mark-e and tap Refresh."`, switch back to **mark-e** and tap **Refresh WHOOP Recovery** (or **Refresh workouts** in **Workout review**).
+5. When you see `"WHOOP connected. Return to mark-e and tap Refresh."`, switch back to **mark-e** and tap **Refresh WHOOP Recovery** (or **Refresh workouts** in **Workouts → Workout review**).
 
 ---
 
 ## 5. Troubleshooting
 
 - **`Private relay key rejected` (HTTP 403):** Confirm the `RELAY_KEY` in iPhone Keychain matches `npx wrangler secret put RELAY_KEY` with no extra spaces or newlines.
-- **`WHOOP sign-in expired` (HTTP 401):** Tap **Sign in to WHOOP** in **WHOOP → Details** to re-authorize OAuth.
+- **`WHOOP sign-in expired` (HTTP 401):** Tap **Sign in to WHOOP** in **Settings → WHOOP → Recovery and sleep** to re-authorize OAuth.
 - **`WHOOP rate limit reached` (HTTP 429 / 503):** Wait until the displayed retry time. `mark-e` enforces the Worker's `Retry-After` / `retryAt` cooldown locally so repeat taps do not burn extra requests.
 - **`Relay is not configured` (HTTP 503):** Ensure all four Cloudflare Secrets (`ORIGIN`, `CLIENT_ID`, `CLIENT_SECRET`, `RELAY_KEY`) are set and `ORIGIN` starts with `https://` with no trailing `/`.
 - **Switch back to Mac mini or Apple Health:** Tap **Forget on this phone only** (keeps cloud tokens) or **Disconnect relay** (revokes cloud tokens too).

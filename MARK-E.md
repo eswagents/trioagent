@@ -62,7 +62,7 @@ the last rate set until it runs out, then from the basal schedule. Loops the pum
 count as records, so a suspended or empty pump teaches nothing. Neither does Open Loop, where
 nothing is delivered: learning needs Closed Loop on the Pump Simulator.
 
-**Details → Learning** says so plainly when the loop is open, rather than leaving it to a note six
+**Settings → WHOOP → Insulin and learning** says so plainly when the loop is open, rather than leaving it to a note six
 hours later about an incomplete insulin record. It also shows the cut, how many workouts it came
 from, each kind of workout and how many went under 80, and how sure it is. "Still learning" gives the range the very next workout could
 move the cut to. "Settled" needs at least ten workouts and a next step of three points or less.
@@ -100,9 +100,11 @@ Every one of these is in the code tree and covered by tests that run in CI on ea
 
 Each morning the app asks Evan's own Mac for WHOOP's numbers: Recovery score, heart rate
 variability, resting heart rate, breathing rate, blood oxygen, skin temperature and time asleep,
-each compared with his usual over the last month. **This morning**, at the top of the WHOOP screen,
+each compared with his usual over the last month. **This morning**, in **Settings → WHOOP → Recovery and sleep**,
 gives the short version: the score, one plain sentence, and the last week as a small chart.
-Every number, with where it came from, is under **Details → Last night**.
+Every number, with where it came from, is under **Last night** on the same page. The short WHOOP page that opens from Home shows only heart
+rate, whether insulin is being held back, and last night's score and sleep, plus a waiting question or
+a problem with its fix.
 
 **"Not like your usual"** appears only when at least three of four signals (resting heart rate, HRV,
 skin temperature, breathing rate) are off in the rough direction on the same morning. It is meant to
@@ -136,7 +138,7 @@ app uses Apple Health alone. Workouts are not read from Health for insulin eithe
 to 20 minutes late, so it would arrive after the cut it was meant to trigger was needed. Workouts
 come over Bluetooth instead, live.
 
-A separate **Workout review** screen (under **WHOOP → Details**) can pull 90-day WHOOP workouts and
+A separate **Workout review** screen (under **Settings → WHOOP → Workouts**) can pull 90-day WHOOP workouts and
 current day strain from the private relay (or optional Mac / Apple Health / imported CSV) to compare
 against local Bluetooth detections without touching insulin or the learner.
 
